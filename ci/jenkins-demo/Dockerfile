@@ -1,16 +1,14 @@
 FROM jenkins/jenkins:2.580.3-lts-jdk21
 
-ARG EXPENSE_TRACKER_REV=bfc30aa201e61170ff207e0211c07f010266b4a9
 ARG TESTOPS_PLUGIN_VERSION=4.2.1
 
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl python3 python3-venv \
+    && apt-get install -y --no-install-recommends ca-certificates curl git python3 python3-venv \
     && rm -rf /var/lib/apt/lists/* \
-    && install -d /opt/jenkins-demo/project \
-    && curl -fsSL "https://codeload.github.com/aovodov/expense-tracker/tar.gz/${EXPENSE_TRACKER_REV}" -o /tmp/project.tar.gz \
-    && tar -xzf /tmp/project.tar.gz -C /opt/jenkins-demo/project --strip-components=1 \
-    && rm /tmp/project.tar.gz \
+    && git clone --depth=1 --no-single-branch --no-tags --branch main \
+        https://github.com/aovodov/expense-tracker.git /opt/jenkins-demo/project \
+    && chown -R jenkins:jenkins /opt/jenkins-demo/project \
     && python3 -m venv /opt/jenkins-demo/venv \
     && /opt/jenkins-demo/venv/bin/pip install --no-cache-dir pytest==9.2.0 allure-pytest==2.16.2 \
     && curl -fsSL "https://dl.qatools.ru/repository/public/qatools-jenkins-plugin/qatools-jenkins-plugin-${TESTOPS_PLUGIN_VERSION}.hpi" \
