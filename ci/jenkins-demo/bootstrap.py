@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape
 JENKINS_USER = "admin"
 LOCAL_PASSWORD = "JenkinsPractice123"
 JOB_NAME = "practice"
-EXPECTED_RESULTS = 30
+EXPECTED_FIRST_RUN = {"passed": 27, "failed": 3}
 
 
 def prompt(setting, label, default=""):
@@ -85,7 +85,11 @@ def configure_jenkins(home, testops_url, project_id, launch_name):
   stages {{
     stage('Автотесты') {{
       steps {{
-        sh 'cp -R /opt/jenkins-demo/project/. .'
+        deleteDir()
+        sh '''
+          git -C /opt/jenkins-demo/project branch --show-current
+          git -C /opt/jenkins-demo/project archive HEAD | tar -xf -
+        '''
         withAllureUpload(
           serverId: 'testops',
           projectId: '{project_id}',
@@ -93,7 +97,9 @@ def configure_jenkins(home, testops_url, project_id, launch_name):
           results: [[path: 'allure-results']],
           indexExistingFiles: true
         ) {{
-          sh '/opt/jenkins-demo/venv/bin/python -m pytest'
+          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {{
+            sh '/opt/jenkins-demo/venv/bin/python -m pytest'
+          }}
         }}
       }}
     }}
@@ -148,8 +154,8 @@ def seed_project(jenkins, testops, project_id, launch_name, integration_id):
         return build.get("result")
 
     result = wait_for("первая сборка Jenkins", build_result)
-    if result != "SUCCESS":
-        raise RuntimeError(f"Первая сборка Jenkins завершилась со статусом {result}.")
+    if result != "FAILURE":
+        raise RuntimeError(f"Первая сборка Jenkins завершилась со статусом {result}. Для ветки main ожидается FAILURE.")
 
     def seed_launch():
         query = urlencode({"projectId": project_id, "size": 100})
@@ -160,11 +166,11 @@ def seed_project(jenkins, testops, project_id, launch_name, integration_id):
 
     def complete_results():
         statistics = testops("GET", f"/launch/{launch_id}/statistic")
-        total = sum(row["count"] for row in statistics)
-        passed = sum(row["count"] for row in statistics if (row.get("status") or "").lower() == "passed")
-        return True if total == passed == EXPECTED_RESULTS else None
+        counts = {(row["status"] or "").lower(): row["count"] for row in statistics if row["count"]}
+        return True if counts == EXPECTED_FIRST_RUN else None
 
-    wait_for(f"{EXPECTED_RESULTS} успешных результатов в запуске №{launch_id}", complete_results)
+    expected = ", ".join(f"{count} {status}" for status, count in EXPECTED_FIRST_RUN.items())
+    wait_for(f"{expected} в запуске №{launch_id}", complete_results)
     job = find_job(testops, project_id)
     if job is None:
         raise RuntimeError(f"В проекте №{project_id} отсутствует джоба {JOB_NAME}.")
