@@ -178,7 +178,7 @@ def seed_project(jenkins, testops, project_id, launch_name, integration_id):
 
 def main():
     testops_url = validate_url(prompt("TESTOPS_URL", "Адрес TestOps из контейнера Jenkins", "http://host.docker.internal:8080"))
-    jenkins_url = validate_url(prompt("JENKINS_URL", "Адрес Jenkins с сервера TestOps", "http://localhost:18091"))
+    jenkins_url = validate_url(prompt("JENKINS_URL", "Адрес Jenkins с сервера TestOps", "http://localhost:8090"))
     project_id = int(prompt("TESTOPS_PROJECT_ID", "ID демо-проекта"))
     if project_id <= 0:
         raise ValueError("ID демо-проекта должен быть положительным.")
